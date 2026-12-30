@@ -23,7 +23,7 @@ jobs:
       - run: yes | sdkmanager "ndk;29.0.14206865" "cmake;3.31.6" >/dev/null || true
       - run: python3 app/src/main/cpp/3rdparty/shaderc/utils/git-sync-deps
       - run: rustup target add aarch64-linux-android
-      - run: ./gradlew :app:assembleGithubRelease --stacktrace
+      - run: ./gradlew :app:assembleGithubRelease --stacktrace -Parmsx2.pgo=optimize -Parmsx2.pgoProfile="$GITHUB_WORKSPACE/platforms/android/pgo/armsx2.profdata" -Parmsx2.march=armv8.2-a+fp16+dotprod -Parmsx2.minSdk=35 -Parmsx2.applicationId=com.armsx2.g81
       - name: Assinar APK
         env:
           KS_B64: ${{ secrets.KEYSTORE_B64 }}
