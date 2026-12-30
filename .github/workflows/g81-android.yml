@@ -1,0 +1,44 @@
+name: G81 Android
+on:
+  push:
+    branches: [g81]
+    paths-ignore: ['**/*.md']
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: platforms/android
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: yes | sdkmanager "ndk;29.0.14206865" "cmake;3.31.6" >/dev/null || true
+      - run: python3 app/src/main/cpp/3rdparty/shaderc/utils/git-sync-deps
+      - run: rustup target add aarch64-linux-android
+      - run: ./gradlew :app:assembleGithubRelease --stacktrace
+      - name: Assinar APK
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/g81.jks"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          mkdir -p saida
+          for apk in $(find app/build/outputs/apk -name '*.apk'); do
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/g81.jks" --ks-key-alias g81 \
+              --ks-pass env:KS_PASS --key-pass env:KS_PASS \
+              --out "saida/$(basename "$apk")" "$apk"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: g81-base
+          path: platforms/android/saida/*.apk
+          if-no-files-found: error
